@@ -6,6 +6,7 @@ import { getAllTools } from "./tools-registry.js";
 import { getStandalonePersistPath } from "../config.js";
 import { VERSION } from "../version.js";
 import { generateId } from "../state/schema.js";
+import { resolveProject } from "../hooks/_project.js";
 import {
   resolveHandle,
   invalidateHandle,
@@ -104,6 +105,7 @@ interface Validated {
   tokenBudget?: number;
   memoryIds?: string[];
   reason?: string;
+  project?: string;
 }
 
 function validate(toolName: string, args: Record<string, unknown>): Validated {
@@ -121,6 +123,17 @@ function validate(toolName: string, args: Record<string, unknown>): Validated {
       v.type = (args["type"] as string) || "fact";
       v.concepts = normalizeList(args["concepts"]);
       v.files = normalizeList(args["files"]);
+      // Explicit project wins; scope:"global" stores unscoped; otherwise
+      // default to the current project so remembered facts unify with the
+      // session's project surfaces instead of silently landing unscoped.
+      const explicitProject =
+        typeof args["project"] === "string" && (args["project"] as string).trim()
+          ? (args["project"] as string).trim()
+          : undefined;
+      const isGlobal =
+        typeof args["scope"] === "string" &&
+        (args["scope"] as string).trim().toLowerCase() === "global";
+      v.project = explicitProject ?? (isGlobal ? undefined : resolveProject());
       return v;
     }
     case "memory_recall":
@@ -179,6 +192,7 @@ async function handleProxy(
           type: v.type,
           concepts: v.concepts,
           files: v.files,
+          ...(v.project !== undefined && { project: v.project }),
         }),
       });
       return textResponse(result);
@@ -251,6 +265,7 @@ async function handleLocal(
         content: v.content,
         concepts: v.concepts,
         files: v.files,
+        ...(v.project !== undefined && { project: v.project }),
         createdAt: isoNow,
         updatedAt: isoNow,
         strength: 7,
