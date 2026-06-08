@@ -35,4 +35,23 @@ describe("viewer graph cool-down", () => {
     expect(viewer).toMatch(/graphSim\.quietTicks\s*=\s*0/);
     expect(viewer).toMatch(/if\s*\(graphSim\.running\s*&&\s*!graphSim\.raf\)/);
   });
+
+  it("preserves graph node positions across graph reloads", () => {
+    expect(viewer).toMatch(/previousLayout\[n\.id\]\s*=\s*n/);
+    expect(viewer).toMatch(/var previous = previousLayout\[n\.id\]/);
+    expect(viewer).toMatch(/x:\s*previous\s*\?\s*previous\.x\s*:/);
+    expect(viewer).toMatch(/y:\s*previous\s*\?\s*previous\.y\s*:/);
+  });
+
+  it("keeps the current graph viewport when graph data refreshes", () => {
+    expect(viewer).toMatch(/var previousPanX = graphSim\.panX/);
+    expect(viewer).toMatch(/graphSim\.panX\s*=\s*previousPanX/);
+    expect(viewer).toMatch(/graphSim\.zoom\s*=\s*previousZoom/);
+  });
+
+  it("cancels any in-flight animation frame before restarting the graph loop", () => {
+    expect(viewer).toMatch(/if\s*\(graphSim\.raf\)/);
+    expect(viewer).toMatch(/cancelAnimationFrame\(graphSim\.raf\)/);
+    expect(viewer).toMatch(/graphSim\.raf\s*=\s*null/);
+  });
 });
